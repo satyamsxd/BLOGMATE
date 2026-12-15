@@ -18,7 +18,7 @@ class GeminiProvider(BaseProvider):
 
     def __init__(self):
         self.api_key = os.getenv("GEMINI_API_KEY", "")
-        self.model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
+        self.model = os.getenv("GEMINI_MODEL") or "gemini-3.8-flash"
 
     def is_configured(self) -> bool:
         return bool(self.api_key) and self.api_key != "your-gemini-key-here"

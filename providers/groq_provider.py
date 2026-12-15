@@ -14,7 +14,7 @@ class GroqProvider(BaseProvider):
 
     def __init__(self):
         self.api_key = os.getenv("GROQ_API_KEY", "")
-        self.model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+        self.model = os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
 
     def is_configured(self) -> bool:
         return bool(self.api_key) and self.api_key != "your-groq-key-here"

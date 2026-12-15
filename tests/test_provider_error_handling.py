@@ -12,9 +12,9 @@ import main
 
 def test_gemini_uses_header_and_hides_key_on_error(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "AIzaSyFakeTestKey1234567890")
-    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+    monkeypatch.setenv("GEMINI_MODEL", "")
     provider = GeminiProvider()
-    assert provider.model == "gemini-flash-latest"
+    assert provider.model == "gemini-3.8-flash"
 
     captured = {}
 
