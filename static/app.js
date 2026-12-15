@@ -10,6 +10,7 @@ let pipelineTimerInterval = null;
 
 // ── Init ─────────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
   fetchProviderStatus();
   loadHistory();
   updateGreeting();
@@ -159,10 +160,14 @@ async function startGeneration() {
   showProgress();
 
   try {
+    const template = document.getElementById('gen-template')?.value || 'standard';
+    const tone = document.getElementById('gen-tone')?.value || 'professional';
+    const word_count = parseInt(document.getElementById('gen-wordcount')?.value || '2000', 10);
+
     const response = await fetch('/api/generate/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ keyword }),
+      body: JSON.stringify({ keyword, template, tone, word_count }),
     });
 
     if (!response.ok) {
@@ -607,6 +612,28 @@ function showToast(m) {
 }
 
 // Helpers
+function applyTheme(theme) {
+  const isLight = theme === 'light';
+  document.body.classList.toggle('light-theme', isLight);
+  const btn = document.getElementById('theme-toggle');
+  if (btn) {
+    btn.innerHTML = isLight
+      ? '<span id="theme-icon">☀️</span> Light'
+      : '<span id="theme-icon">🌙</span> Dark';
+  }
+}
+
+function initTheme() {
+  const saved = localStorage.getItem('blogy_theme') || 'dark';
+  applyTheme(saved);
+}
+
+function toggleTheme() {
+  const next = document.body.classList.contains('light-theme') ? 'dark' : 'light';
+  localStorage.setItem('blogy_theme', next);
+  applyTheme(next);
+}
+
 function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
 function escAttr(s) { return esc(s).replace(/'/g,'&#39;').replace(/"/g,'&quot;'); }
 function formatKey(k) { return k.replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase()); }
