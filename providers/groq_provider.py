@@ -1,7 +1,6 @@
 """
 Blogy — Groq Provider
 Uses OpenAI-compatible API at api.groq.com.
-Free tier: 30 RPM / 14,400 RPD on llama models.
 """
 
 import os
@@ -15,7 +14,7 @@ class GroqProvider(BaseProvider):
 
     def __init__(self):
         self.api_key = os.getenv("GROQ_API_KEY", "")
-        self.model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+        self.model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
 
     def is_configured(self) -> bool:
         return bool(self.api_key) and self.api_key != "your-groq-key-here"

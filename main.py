@@ -16,7 +16,7 @@ from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from pipeline import orchestrator
-from providers.manager import get_manager
+from providers.manager import get_manager, sanitize_error_message
 
 # ── Rate Limiter setup ────────────────────────────────────────────────────
 limiter = Limiter(key_func=get_remote_address)
@@ -53,6 +53,9 @@ def verify_api_key(request: Request):
 
 class GenerateRequest(BaseModel):
     keyword: str
+    tone: str = "professional"
+    word_count: int = 2000
+    template: str = "standard"
 
 
 # ── In-memory generation history ──────────────────────────────────────────
@@ -82,7 +85,7 @@ def generate_blog(request: Request, req: GenerateRequest, _: None = Depends(veri
 
     except Exception as e:
         traceback.print_exc()
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        return JSONResponse(status_code=500, content={"error": sanitize_error_message(str(e))})
 
 
 @app.post("/api/generate/stream")
@@ -136,7 +139,7 @@ async def generate_blog_stream(request: Request, req: GenerateRequest, _: None =
 
         except Exception as e:
             traceback.print_exc()
-            yield f"data: {json.dumps({'type': 'error', 'error': str(e)})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'error': sanitize_error_message(str(e))})}\n\n"
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
@@ -155,7 +158,7 @@ async def provider_health(request: Request, _: None = Depends(verify_api_key)):
             "priority": [p.name for p in manager.providers],
         })
     except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        return JSONResponse(status_code=500, content={"error": sanitize_error_message(str(e))})
 
 
 @app.get("/api/providers/active")
@@ -169,7 +172,7 @@ async def active_providers(request: Request, _: None = Depends(verify_api_key)):
             "total_configured": len(manager.providers),
         })
     except Exception as e:
-        return JSONResponse(status_code=500, content={"error": str(e)})
+        return JSONResponse(status_code=500, content={"error": sanitize_error_message(str(e))})
 
 
 @app.get("/api/history")

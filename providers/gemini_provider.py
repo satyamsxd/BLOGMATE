@@ -1,7 +1,6 @@
 """
 Blogy — Google Gemini Provider
 Uses the Gemini REST API via httpx (already installed as openai dependency).
-Free tier: 15 RPM / 1M TPM on gemini-2.0-flash.
 """
 
 import os
@@ -19,13 +18,13 @@ class GeminiProvider(BaseProvider):
 
     def __init__(self):
         self.api_key = os.getenv("GEMINI_API_KEY", "")
-        self.model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+        self.model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
 
     def is_configured(self) -> bool:
         return bool(self.api_key) and self.api_key != "your-gemini-key-here"
 
     def chat_completion(self, messages, temperature=0.7, max_tokens=4096) -> str:
-        url = GEMINI_API_URL.format(model=self.model) + f"?key={self.api_key}"
+        url = GEMINI_API_URL.format(model=self.model)
 
         # Convert OpenAI-style messages to Gemini format
         contents = []
@@ -64,10 +63,22 @@ class GeminiProvider(BaseProvider):
         response = httpx.post(
             url,
             json=payload,
-            headers={"Content-Type": "application/json"},
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": self.api_key,
+            },
             timeout=120.0,
         )
-        response.raise_for_status()
+        if not response.is_success:
+            detail = response.reason_phrase or "Request failed"
+            try:
+                err_body = response.json()
+                err_info = err_body.get("error", {}) if isinstance(err_body, dict) else {}
+                if isinstance(err_info, dict) and err_info.get("message"):
+                    detail = err_info["message"]
+            except Exception:
+                pass
+            raise RuntimeError(f"Gemini API error ({response.status_code}): {detail}")
 
         data = response.json()
 

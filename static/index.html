@@ -232,6 +232,43 @@
                 </span>
               </button>
             </div>
+
+            <!-- Keyword Suggestions -->
+            <div class="keyword-chips" id="keyword-chips"></div>
+
+            <!-- Generation Controls -->
+            <div class="gen-controls">
+              <div class="gen-control">
+                <label class="gen-label">📝 Template</label>
+                <select class="gen-select" id="gen-template">
+                  <option value="standard">Standard Article</option>
+                  <option value="how-to">How-To Guide</option>
+                  <option value="listicle">Listicle (Top N)</option>
+                  <option value="comparison">Comparison Post</option>
+                  <option value="review">Product Review</option>
+                </select>
+              </div>
+              <div class="gen-control">
+                <label class="gen-label">🎯 Tone</label>
+                <select class="gen-select" id="gen-tone">
+                  <option value="professional">Professional</option>
+                  <option value="casual">Casual & Friendly</option>
+                  <option value="academic">Academic</option>
+                  <option value="persuasive">Persuasive</option>
+                  <option value="conversational">Conversational</option>
+                </select>
+              </div>
+              <div class="gen-control">
+                <label class="gen-label">📏 Words: <span id="word-count-label">2000</span></label>
+                <input type="range" class="gen-slider" id="gen-wordcount" min="800" max="4000" step="200" value="2000" oninput="document.getElementById('word-count-label').textContent=this.value">
+              </div>
+              <div class="gen-control">
+                <label class="gen-label">🌗 Theme</label>
+                <button class="theme-toggle-btn" id="theme-toggle" onclick="toggleTheme()">
+                  <span id="theme-icon">🌙</span> Dark
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Feature Preview (shown before generation) -->

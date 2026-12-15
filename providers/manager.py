@@ -11,6 +11,7 @@ Intelligent multi-provider LLM manager with:
 """
 
 import os
+import re
 import time
 import logging
 from collections import defaultdict
@@ -57,6 +58,63 @@ PROVIDER_RATE_LIMITS = {
     "openai": 60,
     "grok": 60,
 }
+
+_SECRET_PATTERNS = (
+    (re.compile(r"([?&]key=)[^&\s'\"]+", re.IGNORECASE), r"\1[REDACTED]"),
+    (re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]+", re.IGNORECASE), r"\1[REDACTED]"),
+    (re.compile(r"\bAIza[0-9A-Za-z\-_]{16,}"), "[REDACTED_KEY]"),
+    (re.compile(r"\bAQ\.[0-9A-Za-z\-_]{20,}"), "[REDACTED_KEY]"),
+    (re.compile(r"\bsk-(?:proj-)?[0-9A-Za-z\-_*]{12,}"), "[REDACTED_KEY]"),
+    (re.compile(r"\bgsk_[0-9A-Za-z\-_]{12,}"), "[REDACTED_KEY]"),
+    (re.compile(r"\bxai-[0-9A-Za-z\-_]{12,}"), "[REDACTED_KEY]"),
+)
+
+_NON_RETRYABLE_TYPES = (
+    "authenticationerror",
+    "permissiondeniederror",
+    "notfounderror",
+    "badrequesterror",
+)
+
+_NON_RETRYABLE_MARKERS = (
+    "(400)",
+    "(401)",
+    "(403)",
+    "(404)",
+    "error code: 400",
+    "error code: 401",
+    "error code: 403",
+    "error code: 404",
+    "bad request",
+    "decommissioned",
+    "not found",
+    "model_not_found",
+    "invalid",
+    "incorrect api key",
+    "authentication",
+    "permission-denied",
+    "permission denied",
+    "currently blocked",
+    "unauthorized",
+    "forbidden",
+)
+
+
+def sanitize_error_message(text: str) -> str:
+    """Redact API keys and bearer tokens from error strings before logging or returning."""
+    cleaned = str(text)
+    for pattern, replacement in _SECRET_PATTERNS:
+        cleaned = pattern.sub(replacement, cleaned)
+    return cleaned
+
+
+def _is_non_retryable_error(exc: Exception) -> bool:
+    """Return True for config, model, or auth errors that will not succeed on retry."""
+    exc_type = type(exc).__name__.lower()
+    if any(t in exc_type for t in _NON_RETRYABLE_TYPES):
+        return True
+    error_str = str(exc).lower()
+    return any(marker in error_str for marker in _NON_RETRYABLE_MARKERS)
 
 
 class ProviderHealth:
@@ -247,6 +305,9 @@ class ProviderManager:
         Raises:
             RuntimeError if all providers fail.
         """
+        if not self.providers:
+            raise RuntimeError("No LLM providers configured. Set at least one API key in environment variables.")
+
         errors = []
         providers_to_try = self._get_next_provider()
 
@@ -288,15 +349,16 @@ class ProviderManager:
 
                 except Exception as e:
                     health.record_failure()
-                    error_msg = f"{provider.name} attempt {attempt}: {type(e).__name__}: {str(e)[:200]}"
+                    safe_detail = sanitize_error_message(str(e))[:200]
+                    error_msg = f"{provider.name} attempt {attempt}: {type(e).__name__}: {safe_detail}"
                     errors.append(error_msg)
                     logger.warning(f"✗ {error_msg}")
 
-                    error_str = str(e).lower()
+                    error_str = safe_detail.lower()
 
-                    # Config/model error → skip to next provider
-                    if "400" in str(type(e).__name__) or "bad request" in error_str or "decommissioned" in error_str or "not found" in error_str or "invalid" in error_str:
-                        logger.warning(f"⏭ {provider.name}: config/model error — skipping to next provider")
+                    # Config/model/auth error → skip to next provider immediately
+                    if _is_non_retryable_error(e):
+                        logger.warning(f"⏭ {provider.name}: config/model/auth error — skipping to next provider")
                         break
 
                     # Rate limited → set cooldown and move to next provider immediately
